@@ -257,7 +257,10 @@ class OmnipodDashPumpPlugin(
     override val elvinCommunicationContext: app.aaps.core.interfaces.elvin.ElvinPumpContext
         get() = app.aaps.core.interfaces.elvin.ElvinPumpContext(
             terminal = podStateManager.isPodKaput,
-            description = "DASH terminal=" + podStateManager.isPodKaput + "; nominal expiry=" + podStateManager.expiry
+            description = "DASH terminal=" + podStateManager.isPodKaput + "; nominal expiry=" + podStateManager.expiry,
+            driverId = "omnipod_dash",
+            liveCorrectionBufferSupported = false,
+            capabilityReason = "DASH live correction integration has not been implemented or validated"
         )
 
     override fun isSuspended(): Boolean {

@@ -152,14 +152,14 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text("Prepare live-pump correction buffer")
-                                Text("Reserved preference only. No physical pump is currently connected to this setting; changing it does not alter insulin delivery. Live-pump support and compatibility checks are not implemented.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Reserved preference only. DASH is the sole target, but its live correction capability is currently declared unsupported. Changing this preference does not alter insulin delivery.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = livePumpRequested, onCheckedChange = {
                                 preferences.put(ElvinBooleanKey.LivePumpCorrectionBufferRequested, it)
                                 settingsRevision++
                             })
                         }
-                        Text("Physical-pump compatibility: not assessed. The selected pump driver has not declared support for this feature. Virtual Pump simulation remains controlled independently above.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("DASH capability: read-only diagnostics only; live correction is NOT IMPLEMENTED or validated. Refresh Connection diagnostics to see the selected driver report. Virtual Pump simulation remains independent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     item {
                         Text("Correction buffer (Virtual Pump testing)", style = MaterialTheme.typography.titleMedium)

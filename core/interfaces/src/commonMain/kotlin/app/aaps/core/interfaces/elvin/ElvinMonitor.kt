@@ -32,7 +32,13 @@ interface ElvinMaintenance {
 }
 
 /** Read-only status supplied by a driver. No pump operations are added to the monitor. */
-data class ElvinPumpContext(val terminal: Boolean = false, val description: String = "Not reported by this driver")
+data class ElvinPumpContext(
+    val terminal: Boolean = false,
+    val description: String = "Not reported by this driver",
+    val driverId: String = "unknown",
+    val liveCorrectionBufferSupported: Boolean = false,
+    val capabilityReason: String = "Driver has not declared support; live correction remains unavailable"
+)
 
 /** Allowlisted observations only: never store reasons, URLs, glucose values or response bodies. */
 object ElvinTelemetry {

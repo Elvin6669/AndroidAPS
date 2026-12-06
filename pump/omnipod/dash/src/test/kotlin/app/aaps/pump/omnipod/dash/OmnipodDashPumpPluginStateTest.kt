@@ -46,7 +46,11 @@ class OmnipodDashPumpPluginStateTest {
     @Test
     fun `Elvin terminal diagnostics never connect to or command the pod`() {
         whenever(podStateManager.isPodKaput).thenReturn(true)
-        assertThat(sut.elvinCommunicationContext.terminal).isTrue()
+        val context = sut.elvinCommunicationContext
+        assertThat(context.terminal).isTrue()
+        assertThat(context.driverId).isEqualTo("omnipod_dash")
+        assertThat(context.liveCorrectionBufferSupported).isFalse()
+        assertThat(context.capabilityReason).contains("not been implemented or validated")
         whenever(podStateManager.isPodKaput).thenReturn(false)
         assertThat(sut.elvinCommunicationContext.terminal).isFalse()
         org.mockito.kotlin.verifyNoInteractions(omnipodManager)

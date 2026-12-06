@@ -61,7 +61,7 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                         TextButton(onClick = { page = "diagnostics"; scope.launch { monitor.tick(ElvinSampleSource.MANUAL) } }) { Text("Connection diagnostics and alarm history") }
                     }
                     item { TextButton(onClick = { page = "profiles"; scope.launch { monitor.refreshProfiles() } }) { Text("Profile change history (read-only)") } }
-                    ElvinBooleanKey.entries.filter { it !in ElvinKeys.legacyBooleans && it != ElvinBooleanKey.MuteUpdateNotifications && it != ElvinBooleanKey.DisableRemoteUpdateEnforcement && it != ElvinBooleanKey.VirtualCorrectionBufferEnabled }.forEach { setting ->
+                    ElvinBooleanKey.entries.filter { it !in ElvinKeys.legacyBooleans && it != ElvinBooleanKey.MuteUpdateNotifications && it != ElvinBooleanKey.DisableRemoteUpdateEnforcement && it != ElvinBooleanKey.VirtualCorrectionBufferEnabled && it != ElvinBooleanKey.LivePumpCorrectionBufferRequested }.forEach { setting ->
                         item(key = setting.key) {
                             val stored by preferences.observe(setting).collectAsState()
                             val checked = remember(stored, settingsRevision, resetGeneration) { ElvinAudioSettings.boolean(preferences, setting) }
@@ -148,13 +148,18 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                     }
                     item {
                         Text("Live pump correction buffer", style = MaterialTheme.typography.titleMedium)
+                        val livePumpRequested by preferences.observe(ElvinBooleanKey.LivePumpCorrectionBufferRequested).collectAsState()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
-                                Text("Enable correction buffer on supported physical pumps")
-                                Text("Not implemented. This reserved switch cannot enable live insulin-delivery changes. Virtual Pump testing remains separate.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Prepare live-pump correction buffer")
+                                Text("Reserved preference only. No physical pump is currently connected to this setting; changing it does not alter insulin delivery. Live-pump support and compatibility checks are not implemented.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(checked = false, onCheckedChange = {}, enabled = false)
+                            Switch(checked = livePumpRequested, onCheckedChange = {
+                                preferences.put(ElvinBooleanKey.LivePumpCorrectionBufferRequested, it)
+                                settingsRevision++
+                            })
                         }
+                        Text("Physical-pump compatibility: not assessed. The selected pump driver has not declared support for this feature. Virtual Pump simulation remains controlled independently above.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     item {
                         Text("Correction buffer (Virtual Pump testing)", style = MaterialTheme.typography.titleMedium)

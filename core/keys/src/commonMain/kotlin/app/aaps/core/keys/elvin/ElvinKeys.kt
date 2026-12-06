@@ -29,7 +29,8 @@ enum class ElvinBooleanKey(
     AutoBackup("elvin_auto_backup", false, "Automatic encrypted settings backups"),
     MuteUpdateNotifications("elvin_mute_update_notifications", false, "Disable all update and expiration notifications"),
     DisableRemoteUpdateEnforcement("elvin_disable_remote_update_enforcement", false, "Disable remote version-expiration enforcement and its warnings"),
-    VirtualCorrectionBufferEnabled("elvin_virtual_correction_buffer_enabled", false, "Enable correction buffer in Virtual Pump simulation only");
+    VirtualCorrectionBufferEnabled("elvin_virtual_correction_buffer_enabled", false, "Enable correction buffer in Virtual Pump simulation only"),
+    LivePumpCorrectionBufferRequested("elvin_live_pump_correction_buffer_requested", false, "Live-pump correction buffer (reserved; no delivery effect)");
 
     override val title = TextRef.Literal(label)
     override val preferenceType = PreferenceType.SWITCH

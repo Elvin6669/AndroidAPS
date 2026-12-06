@@ -147,6 +147,16 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                         }
                     }
                     item {
+                        Text("Live pump correction buffer", style = MaterialTheme.typography.titleMedium)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Enable correction buffer on supported physical pumps")
+                                Text("Not implemented. This reserved switch cannot enable live insulin-delivery changes. Virtual Pump testing remains separate.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = false, onCheckedChange = {}, enabled = false)
+                        }
+                    }
+                    item {
                         Text("Correction buffer (Virtual Pump testing)", style = MaterialTheme.typography.titleMedium)
                         Text("This pump-independent policy is currently applied only inside Virtual Pump simulation. It attenuates SMB boluses and algorithm-requested basal increases inside the selected glucose range. Real pump drivers and the original AAPS algorithm are not modified.")
                         ElvinIntKey.entries.filter { it in setOf(ElvinIntKey.ResearchCorrectionLower, ElvinIntKey.ResearchCorrectionUpper, ElvinIntKey.ResearchCorrectionPercent) }.forEach { setting ->

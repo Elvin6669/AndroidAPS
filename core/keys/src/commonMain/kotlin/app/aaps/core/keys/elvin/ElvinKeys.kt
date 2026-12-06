@@ -28,7 +28,7 @@ enum class ElvinBooleanKey(
     NightscoutMonitoring("elvin_ns_monitor", false, "Monitor Nightscout V3 upload failures"),
     AutoBackup("elvin_auto_backup", false, "Automatic encrypted settings backups"),
     MuteUpdateNotifications("elvin_mute_update_notifications", false, "Disable all update and expiration notifications"),
-    DisableRemoteUpdateEnforcement("elvin_disable_remote_update_enforcement", true, "Disable remote version-expiration enforcement and its warnings"),
+    DisableRemoteUpdateEnforcement("elvin_disable_remote_update_enforcement", false, "Disable remote version-expiration enforcement and its warnings"),
     VirtualCorrectionBufferEnabled("elvin_virtual_correction_buffer_enabled", false, "Enable correction buffer in Virtual Pump simulation only");
 
     override val title = TextRef.Literal(label)

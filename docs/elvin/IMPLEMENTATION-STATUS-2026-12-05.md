@@ -1,7 +1,7 @@
 # EI.2 implementation status — 5 December 2026
 
 ## Implemented in this working source
-- Local Elvin setting `DisableRemoteUpdateEnforcement` defaults ON. When ON, the version checker does not apply the remote version-expiration max-IOB=0 restriction and remote expiration warnings are suppressed. When OFF, the original expiration restriction is restored.
+- Local Elvin setting `DisableRemoteUpdateEnforcement` defaults OFF. When ON, the version checker does not apply the remote version-expiration max-IOB=0 restriction and remote expiration warnings are suppressed. When OFF, the original expiration restriction is restored.
 - Local Elvin setting `MuteUpdateNotifications` independently suppresses routine update-available and expiration notices.
 - Elvin Settings exposes both settings.
 - Research-only correction range and 0–100% scenario controls are exposed. They are explicitly not connected to live SMB, basal delivery, scheduled basal, pump commands or APS calculations.

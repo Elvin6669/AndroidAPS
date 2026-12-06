@@ -130,7 +130,7 @@ maximum-IOB constraint, signature checks, objectives and hard limits remain unch
 
 ## Remote version-expiration enforcement override
 
-Elvin Settings includes `DisableRemoteUpdateEnforcement` (default ON). When ON, the
+Elvin Settings includes `DisableRemoteUpdateEnforcement` (default OFF). When ON, the
 remote version definition may still be read for version information, but the remote expiration
 date cannot cause `VersionCheckerPlugin.applyMaxIOBConstraints` to set maximum IOB to zero.
 When OFF, the original AAPS expiration restriction is retained. The setting does not alter

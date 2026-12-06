@@ -65,7 +65,7 @@ Other controls: diagnostics refresh/export; profile-history refresh; per-channel
 stop custom audio; Android notification/DND/battery/Bluetooth/audio settings shortcuts;
 routine reminder snooze; encrypted backup now; confirmed reset of Elvin Settings.
 
-Hidden compatibility keys: shared recovery/vibration/escalation defaults ON; shared silent/DND
+Hidden compatibility keys: shared recovery/vibration/escalation defaults OFF; shared silent/DND
 defaults OFF; shared start 30% (0–100), max 100% (0–100), ramp 10 minutes (1–60). They are exported
 to preserve EI.1 restore compatibility, not additional visible controls. Schema marker is 1 (fixed).
 Local runtime state/history, snoozes, reminder/backup/upload timestamps and counters are excluded
@@ -108,7 +108,7 @@ restriction has been removed by this patch.
 
 ## Local remote-expiration enforcement control
 
-`ElvinBooleanKey.DisableRemoteUpdateEnforcement` defaults to `true`. When enabled, the
+`ElvinBooleanKey.DisableRemoteUpdateEnforcement` defaults to `false`. When enabled, the
 VersionCheckerPlugin does not apply its remote version-expiration `maxIOB = 0` constraint.
 When disabled, the original expiration constraint remains active. This change is isolated to
 the VersionCheckerPlugin expiration branch; other PluginConstraints and glucose-dependent

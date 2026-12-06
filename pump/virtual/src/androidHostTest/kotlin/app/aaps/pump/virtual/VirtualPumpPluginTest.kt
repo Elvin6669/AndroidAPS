@@ -193,6 +193,25 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
+    fun `Elvin correction buffer uses mmol range regardless of display units`() = runBlocking {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(bolusProgressData.isStopPressed).thenReturn(false)
+        whenever(preferences.get(ElvinBooleanKey.Enabled)).thenReturn(true)
+        whenever(preferences.get(ElvinBooleanKey.VirtualCorrectionBufferEnabled)).thenReturn(true)
+        whenever(preferences.get(ElvinIntKey.ResearchCorrectionLower)).thenReturn(40)
+        whenever(preferences.get(ElvinIntKey.ResearchCorrectionUpper)).thenReturn(45)
+        whenever(preferences.get(ElvinIntKey.ResearchCorrectionPercent)).thenReturn(25)
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MMOL)
+        givenRunningProfile(profileICfg)
+        val info = DetailedBolusInfo().apply {
+            insulin = 1.0
+            bolusType = BS.Type.SMB
+            mgdlGlucose = 76.5
+        }
+        val result = virtualPumpPlugin.deliverTreatment(info)
+        assertThat(result.bolusDelivered).isWithin(1e-9).of(0.25)
+    }
+    @Test
     fun `Elvin correction buffer does not attenuate normal meal bolus`() = runBlocking {
         whenever(config.AAPSCLIENT).thenReturn(true)
         whenever(bolusProgressData.isStopPressed).thenReturn(false)

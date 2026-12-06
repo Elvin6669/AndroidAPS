@@ -1,5 +1,6 @@
 package app.aaps.pump.virtual
 
+import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -244,9 +245,9 @@ open class VirtualPumpPlugin(
         val upper = preferences.get(ElvinIntKey.ResearchCorrectionUpper) / 10.0
         val percent = preferences.get(ElvinIntKey.ResearchCorrectionPercent)
         val glucoseMgdl = glucoseMgdlOverride ?: persistenceLayer.getLastGlucoseValue()?.value
-        val glucoseMmol = glucoseMgdl?.let {
-            if (profileFunction.getUnits() == app.aaps.core.data.model.GlucoseUnit.MGDL) it / 18.0182 else it
-        }
+        // AAPS stores glucose readings and DetailedBolusInfo.mgdlGlucose in mg/dL,
+        // regardless of display preference. Elvin correction range settings are always mmol/L.
+        val glucoseMmol = glucoseMgdl?.let { it * Constants.MGDL_TO_MMOLL }
         return ElvinCorrectionBufferPolicy.evaluate(
             ElvinCorrectionBufferPolicy.Settings(enabled, lower, upper, percent),
             glucoseMmol, action, requested, baseline

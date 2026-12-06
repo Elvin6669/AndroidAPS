@@ -1,6 +1,7 @@
 package app.aaps.pump.virtual
 
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
@@ -13,6 +14,8 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.StringKey
+import app.aaps.core.keys.elvin.ElvinBooleanKey
+import app.aaps.core.keys.elvin.ElvinIntKey
 import app.aaps.core.keys.interfaces.StringKeyWithEntries
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.generatedTextResolver
@@ -164,5 +167,45 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(result.bolusDelivered).isWithin(1e-9).of(0.2)
         verifyBlocking(persistenceLayer, never()) { insertOrUpdateBolus(any(), any(), any(), anyOrNull()) }
+    }
+
+
+    @Test
+    fun `Elvin correction buffer attenuates SMB only in Virtual Pump simulation`() = runBlocking {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(bolusProgressData.isStopPressed).thenReturn(false)
+        whenever(preferences.get(ElvinBooleanKey.Enabled)).thenReturn(true)
+        whenever(preferences.get(ElvinBooleanKey.VirtualCorrectionBufferEnabled)).thenReturn(true)
+        whenever(preferences.get(ElvinIntKey.ResearchCorrectionLower)).thenReturn(40)
+        whenever(preferences.get(ElvinIntKey.ResearchCorrectionUpper)).thenReturn(45)
+        whenever(preferences.get(ElvinIntKey.ResearchCorrectionPercent)).thenReturn(25)
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+        givenRunningProfile(profileICfg)
+        val info = DetailedBolusInfo().apply {
+            insulin = 1.0
+            bolusType = BS.Type.SMB
+            mgdlGlucose = 76.5 // 4.25 mmol/L, inside the configured test range
+        }
+
+        val result = virtualPumpPlugin.deliverTreatment(info)
+
+        assertThat(result.bolusDelivered).isWithin(1e-9).of(0.25)
+    }
+
+    @Test
+    fun `Elvin correction buffer does not attenuate normal meal bolus`() = runBlocking {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(bolusProgressData.isStopPressed).thenReturn(false)
+        whenever(preferences.get(ElvinBooleanKey.Enabled)).thenReturn(true)
+        whenever(preferences.get(ElvinBooleanKey.VirtualCorrectionBufferEnabled)).thenReturn(true)
+        whenever(preferences.get(ElvinIntKey.ResearchCorrectionLower)).thenReturn(40)
+        whenever(preferences.get(ElvinIntKey.ResearchCorrectionUpper)).thenReturn(45)
+        whenever(preferences.get(ElvinIntKey.ResearchCorrectionPercent)).thenReturn(25)
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+        givenRunningProfile(profileICfg)
+
+        val result = virtualPumpPlugin.deliverTreatment(DetailedBolusInfo().apply { insulin = 0.4; bolusType = BS.Type.NORMAL; mgdlGlucose = 76.5 })
+
+        assertThat(result.bolusDelivered).isWithin(1e-9).of(0.4)
     }
 }

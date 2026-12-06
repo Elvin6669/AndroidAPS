@@ -35,3 +35,19 @@ test('Nightscout entries and descriptive profile groups are supported', () => {
   assert.equal(result.profiles.B.aboveResearchRange, 1);
   assert.equal(result.researchOnly, true);
 });
+
+test('custom research range and correction percentage are scenario labels only', () => {
+  const result = analyse([{...baseline[0], glucoseMmol: 4.25}], {lower: 4, upper: 4.5, correctionPercent: 25});
+  assert.equal(result.lower, 4);
+  assert.equal(result.upper, 4.5);
+  assert.equal(result.correctionPercent, 25);
+  assert.equal(result.rows[0].hypotheticalCorrectionPercent, 25);
+  assert.equal(result.rows[0].physiologicalOutcome, 'not simulated');
+});
+test('research correction percentage validates 0 to 100 and does not affect out-of-range rows', () => {
+  assert.throws(() => analyse(baseline, {correctionPercent: -1}));
+  assert.throws(() => analyse(baseline, {correctionPercent: 101}));
+  assert.throws(() => analyse(baseline, {correctionPercent: 12.5}));
+  const out = analyse([{...baseline[0], glucoseMmol: 5}], {lower: 4, upper: 4.5, correctionPercent: 0});
+  assert.equal(out.rows[0].hypotheticalCorrectionPercent, null);
+});

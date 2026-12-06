@@ -127,6 +127,10 @@ class AndroidElvinPlatform(
             "DND filter" to nm.currentInterruptionFilter.toString(),
             "Android alarm stream volume" to context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM).toString(),
             "Android notification stream volume" to context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_NOTIFICATION).toString(),
+            "Audibility warning" to CommunicationAlarmPolicy.streamVolumeWarning(
+                context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM),
+                context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_NOTIFICATION)
+            ),
             "Elvin notification channel" to (nm.getNotificationChannel("elvin-communication-v1")?.importance?.toString() ?: "not created yet"),
             "Battery optimisation exemption" to context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName).toString(),
             "Exact alarm access (not used to promise custom timing)" to context.getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms().toString(),

@@ -40,9 +40,18 @@ class VersionCheckerPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `Elvin enabled and routine reminder snoozed cannot bypass expiration constraint`() = runTest {
-        whenever(preferences.get(app.aaps.core.keys.elvin.ElvinBooleanKey.Enabled)).thenReturn(true)
-        whenever(preferences.get(app.aaps.core.keys.elvin.ElvinUpdateLongKey.SnoozedUntil)).thenReturn(Long.MAX_VALUE)
+    fun `local Elvin remote enforcement override ignores remote expiry only`() = runTest {
+        whenever(preferences.get(app.aaps.core.keys.elvin.ElvinBooleanKey.DisableRemoteUpdateEnforcement)).thenReturn(true)
+        whenever(preferences.get(LongComposedKey.AppExpiration, config.VERSION_NAME)).thenReturn(now - 1000)
+        val plugin = VersionCheckerPlugin(aapsLogger, generatedTextResolver("constraints" to ConstraintsStringsValues::textOf),
+            preferences, versionCheckerUtils, config, dateUtil, mock())
+        val original = ConstraintObject(3.0, aapsLogger)
+        assertThat(plugin.applyMaxIOBConstraints(original).value()).isEqualTo(3.0)
+    }
+
+    @Test
+    fun `remote expiry restriction remains when local override is disabled`() = runTest {
+        whenever(preferences.get(app.aaps.core.keys.elvin.ElvinBooleanKey.DisableRemoteUpdateEnforcement)).thenReturn(false)
         whenever(preferences.get(LongComposedKey.AppExpiration, config.VERSION_NAME)).thenReturn(now - 1000)
         val plugin = VersionCheckerPlugin(aapsLogger, generatedTextResolver("constraints" to ConstraintsStringsValues::textOf),
             preferences, versionCheckerUtils, config, dateUtil, mock())

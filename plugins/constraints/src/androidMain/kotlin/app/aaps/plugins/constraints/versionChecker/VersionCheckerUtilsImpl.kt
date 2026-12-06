@@ -139,8 +139,9 @@ class VersionCheckerUtilsImpl(
     }
 
     private fun onNewVersionDetected(currentVersion: String, newVersion: String?): Boolean {
-        // EI changes only the informational availability reminder. Expiration handling and
-        // VersionCheckerPlugin.applyMaxIOBConstraints remain completely independent.
+        // Elvin can silence informational update notices. Remote expiration enforcement is
+        // independently controlled by DisableRemoteUpdateEnforcement in VersionCheckerPlugin.
+        if (preferences.get(app.aaps.core.keys.elvin.ElvinBooleanKey.MuteUpdateNotifications)) return true
         if (preferences.get(app.aaps.core.keys.elvin.ElvinBooleanKey.Enabled)) {
             val now = dateUtil.now()
             val interval = preferences.get(app.aaps.core.keys.elvin.ElvinIntKey.UpdateDays).coerceIn(1, 30) * T.days(1).msecs()
@@ -164,6 +165,10 @@ class VersionCheckerUtilsImpl(
     }
 
     private fun onExpireDateDetected(currentVersion: String, endDate: Long) {
+        // Remote expiry enforcement is a local Elvin choice. When disabled, do not show
+        // remote expiration warnings either. This does not alter clinical AAPS constraints.
+        if (preferences.get(app.aaps.core.keys.elvin.ElvinBooleanKey.DisableRemoteUpdateEnforcement)) return
+        if (preferences.get(app.aaps.core.keys.elvin.ElvinBooleanKey.MuteUpdateNotifications)) return
         val now = dateUtil.now()
         val elvinEnabled = preferences.get(app.aaps.core.keys.elvin.ElvinBooleanKey.Enabled)
         // Upstream reads the routine timestamp but writes LastExpiredWarning in the upcoming

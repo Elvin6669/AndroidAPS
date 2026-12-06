@@ -13,6 +13,12 @@ class CommunicationAlarmPolicyTest {
                 P.audioRoute(true, silent, dndOverride, access))
         }
     }
+    @Test fun `muted Android audio streams are explicitly reported without changing volume`() {
+        assertTrue(P.streamVolumeWarning(0, 0).contains("Both Android"))
+        assertTrue(P.streamVolumeWarning(0, 5).contains("alarm stream is muted"))
+        assertTrue(P.streamVolumeWarning(5, 0).contains("notification stream is muted"))
+        assertTrue(P.streamVolumeWarning(2, 3).contains("above zero"))
+    }
     @Test fun `unavailable input preserves an existing warning rather than inventing recovery`() {
         val state = P.State(active = true, watchStarted = 1, lastAlarm = 100)
         val result = P.evaluate(P.Settings(true, 10, 5), state, P.Observation(1_000_000, null, inputsAvailable = false))

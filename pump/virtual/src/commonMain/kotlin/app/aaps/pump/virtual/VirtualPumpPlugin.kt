@@ -35,6 +35,9 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.elvin.ElvinBooleanKey
+import app.aaps.core.keys.elvin.ElvinIntKey
+import app.aaps.core.keys.elvin.ElvinCorrectionBufferPolicy
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -87,7 +90,7 @@ open class VirtualPumpPlugin(
     aapsLogger: AAPSLogger,
     private val rxBus: RxBus,
     override val rh: TextResolver,
-    preferences: Preferences,
+    private val preferences: Preferences,
     commandQueue: CommandQueue,
     private val pumpSync: PumpSync,
     private val config: Config,
@@ -224,10 +227,56 @@ open class VirtualPumpPlugin(
     override val baseBasalRate: PumpRate
         get() = PumpRate(runBlocking { pumpSync.expectedPumpState() }.profile?.getBasal() ?: 0.0)
 
+    /**
+     * Applies Elvin correction attenuation only inside Virtual Pump, where no physical insulin is
+     * delivered. The policy itself is pump-independent and can be exercised with any virtual pump
+     * profile. Real pump drivers and the shared command queue are intentionally untouched.
+     */
+    private suspend fun elvinCorrectionDecision(
+        action: ElvinCorrectionBufferPolicy.Action,
+        requested: Double,
+        baseline: Double = 0.0,
+        glucoseMgdlOverride: Double? = null
+    ): ElvinCorrectionBufferPolicy.Decision {
+        val enabled = preferences.get(ElvinBooleanKey.Enabled) &&
+            preferences.get(ElvinBooleanKey.VirtualCorrectionBufferEnabled)
+        val lower = preferences.get(ElvinIntKey.ResearchCorrectionLower) / 10.0
+        val upper = preferences.get(ElvinIntKey.ResearchCorrectionUpper) / 10.0
+        val percent = preferences.get(ElvinIntKey.ResearchCorrectionPercent)
+        val glucoseMgdl = glucoseMgdlOverride ?: persistenceLayer.getLastGlucoseValue()?.value
+        val glucoseMmol = glucoseMgdl?.let {
+            if (profileFunction.getUnits() == app.aaps.core.data.model.GlucoseUnit.MGDL) it / 18.0182 else it
+        }
+        return ElvinCorrectionBufferPolicy.evaluate(
+            ElvinCorrectionBufferPolicy.Settings(enabled, lower, upper, percent),
+            glucoseMmol, action, requested, baseline
+        )
+    }
+
     override suspend fun deliverTreatment(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
         // Insulin value must be greater than 0
         require(detailedBolusInfo.carbs == 0.0) { detailedBolusInfo.toString() }
         require(detailedBolusInfo.insulin > 0) { detailedBolusInfo.toString() }
+
+        val correctionDecision = if (detailedBolusInfo.bolusType == BS.Type.SMB)
+            elvinCorrectionDecision(
+                ElvinCorrectionBufferPolicy.Action.SMB_BOLUS,
+                detailedBolusInfo.insulin,
+                glucoseMgdlOverride = detailedBolusInfo.mgdlGlucose
+            )
+        else null
+        val simulatedInsulin = correctionDecision?.simulated ?: detailedBolusInfo.insulin
+        if (correctionDecision?.applies == true) {
+            aapsLogger.info(LTag.PUMP, "Elvin Virtual Pump correction buffer: SMB ${detailedBolusInfo.insulin}U -> ${simulatedInsulin}U; ${correctionDecision.reason}")
+        }
+        if (simulatedInsulin <= 0.0) {
+            val blocked = pumpEnactResultProvider()
+                .success(true).enacted(true)
+                .bolusDelivered(0.0)
+                .comment("Elvin Virtual Pump correction buffer simulated 0U SMB; no physical pump is connected")
+            aapsLogger.info(LTag.PUMP, "Elvin Virtual Pump simulated SMB attenuation to 0U")
+            return blocked
+        }
 
         val result = pumpEnactResultProvider()
             .success(true)
@@ -236,9 +285,9 @@ open class VirtualPumpPlugin(
 
         var delivering = 0.0
         var stopped = false
-        while (delivering < detailedBolusInfo.insulin) {
+        while (delivering < simulatedInsulin) {
             delay(200)
-            delivering = (delivering + 0.1).coerceAtMost(detailedBolusInfo.insulin)
+            delivering = (delivering + 0.1).coerceAtMost(simulatedInsulin)
             bolusProgressData.updateProgress(delivered = PumpInsulin(delivering))
             if (bolusProgressData.isStopPressed) {
                 stopped = true
@@ -256,7 +305,7 @@ open class VirtualPumpPlugin(
 
         result.bolusDelivered(delivering)
 
-        aapsLogger.debug(LTag.PUMP, "Delivering treatment insulin: " + delivering + "U carbs: " + detailedBolusInfo.carbs + "g " + result)
+        aapsLogger.debug(LTag.PUMP, "Virtual pump treatment insulin: " + delivering + "U carbs: " + detailedBolusInfo.carbs + "g " + result)
         _lastDataTime.value = Clock.System.now().toEpochMilliseconds()
         if (delivering > 0) {
             if (config.AAPSCLIENT) // do not store pump serial (record will not be marked PH)
@@ -293,16 +342,22 @@ open class VirtualPumpPlugin(
 
     override fun stopBolusDelivering() {}
     override suspend fun setTempBasalAbsolute(absoluteRate: Double, durationInMinutes: Int, enforceNew: Boolean, tbrType: PumpSync.TemporaryBasalType): PumpEnactResult {
+        val baseRate = baseBasalRate.cU
+        val decision = if (tbrType == PumpSync.TemporaryBasalType.NORMAL)
+            elvinCorrectionDecision(ElvinCorrectionBufferPolicy.Action.BASAL_INCREASE, absoluteRate, baseRate)
+        else null
+        val appliedRate = decision?.simulated ?: absoluteRate
+        if (decision?.applies == true) aapsLogger.info(LTag.PUMP, "Elvin Virtual Pump correction buffer: temp basal $absoluteRate U/h -> $appliedRate U/h; ${decision.reason}")
         val result = pumpEnactResultProvider()
         result.success = true
         result.enacted = true
         result.isTempCancel = false
-        result.absolute = absoluteRate
+        result.absolute = appliedRate
         result.duration = durationInMinutes
         result.comment = rh.gs(CoreUiStrings.virtualpump_resultok)
         pumpSync.syncTemporaryBasalWithPumpId(
             timestamp = dateUtil.now(),
-            rate = PumpRate(absoluteRate),
+            rate = PumpRate(appliedRate),
             duration = T.mins(durationInMinutes.toLong()).msecs(),
             isAbsolute = true,
             type = tbrType,
@@ -316,17 +371,22 @@ open class VirtualPumpPlugin(
     }
 
     override suspend fun setTempBasalPercent(percent: Int, durationInMinutes: Int, enforceNew: Boolean, tbrType: PumpSync.TemporaryBasalType): PumpEnactResult {
+        val decision = if (tbrType == PumpSync.TemporaryBasalType.NORMAL)
+            elvinCorrectionDecision(ElvinCorrectionBufferPolicy.Action.BASAL_INCREASE, percent.toDouble(), 100.0)
+        else null
+        val appliedPercent = (decision?.simulated ?: percent.toDouble()).toInt()
+        if (decision?.applies == true) aapsLogger.info(LTag.PUMP, "Elvin Virtual Pump correction buffer: temp basal $percent% -> $appliedPercent%; ${decision.reason}")
         val result = pumpEnactResultProvider()
         result.success = true
         result.enacted = true
-        result.percent = percent
+        result.percent = appliedPercent
         result.isPercent = true
         result.isTempCancel = false
         result.duration = durationInMinutes
         result.comment = rh.gs(CoreUiStrings.virtualpump_resultok)
         pumpSync.syncTemporaryBasalWithPumpId(
             timestamp = dateUtil.now(),
-            rate = PumpRate(percent.toDouble()),
+            rate = PumpRate(appliedPercent.toDouble()),
             duration = T.mins(durationInMinutes.toLong()).msecs(),
             isAbsolute = false,
             type = tbrType,

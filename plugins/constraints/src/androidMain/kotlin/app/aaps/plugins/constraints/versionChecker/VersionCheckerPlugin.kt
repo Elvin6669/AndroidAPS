@@ -50,8 +50,9 @@ class VersionCheckerPlugin(
 
     override suspend fun applyMaxIOBConstraints(maxIob: Constraint<Double>): Constraint<Double> {
         versionCheckerUtils.triggerCheckVersion()
+        val remoteEnforcementDisabled = preferences.get(app.aaps.core.keys.elvin.ElvinBooleanKey.DisableRemoteUpdateEnforcement)
         val endDate = preferences.get(LongComposedKey.AppExpiration, config.VERSION_NAME)
-        return if (endDate != 0L && dateUtil.now() > endDate)
+        return if (!remoteEnforcementDisabled && endDate != 0L && dateUtil.now() > endDate)
             maxIob.set(0.0, rh.gs(ConstraintsStrings.application_expired), this)
         else
             maxIob

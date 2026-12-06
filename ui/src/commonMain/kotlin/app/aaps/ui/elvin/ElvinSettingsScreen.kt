@@ -61,7 +61,7 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                         TextButton(onClick = { page = "diagnostics"; scope.launch { monitor.tick(ElvinSampleSource.MANUAL) } }) { Text("Connection diagnostics and alarm history") }
                     }
                     item { TextButton(onClick = { page = "profiles"; scope.launch { monitor.refreshProfiles() } }) { Text("Profile change history (read-only)") } }
-                    ElvinBooleanKey.entries.filter { it !in ElvinKeys.legacyBooleans }.forEach { setting ->
+                    ElvinBooleanKey.entries.filter { it !in ElvinKeys.legacyBooleans && it != ElvinBooleanKey.MuteUpdateNotifications && it != ElvinBooleanKey.DisableRemoteUpdateEnforcement && it != ElvinBooleanKey.VirtualCorrectionBufferEnabled }.forEach { setting ->
                         item(key = setting.key) {
                             val stored by preferences.observe(setting).collectAsState()
                             val checked = remember(stored, settingsRevision, resetGeneration) { ElvinAudioSettings.boolean(preferences, setting) }
@@ -75,7 +75,7 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                             }
                         }
                     }
-                    ElvinIntKey.entries.filter { it != ElvinIntKey.Schema && it !in ElvinKeys.legacyInts }.forEach { setting ->
+                    ElvinIntKey.entries.filter { it != ElvinIntKey.Schema && it !in ElvinKeys.legacyInts && it !in setOf(ElvinIntKey.ResearchCorrectionLower, ElvinIntKey.ResearchCorrectionUpper, ElvinIntKey.ResearchCorrectionPercent) }.forEach { setting ->
                         item(key = setting.key) {
                             var text by remember(setting, resetGeneration) { mutableStateOf(ElvinAudioSettings.integer(preferences, setting).toString()) }
                             val number = text.toIntOrNull()
@@ -110,8 +110,24 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                     item {
                         Text("Update management", style = MaterialTheme.typography.titleMedium)
                         Text("Known expiration for the current official version: ${if (expiration > 0) kotlin.time.Instant.fromEpochMilliseconds(expiration).toString() else "not currently recorded; this does not establish that no restriction exists"}")
-                        Text("Routine newer-version reminders are informational. Version expiration can restrict maximum IOB; signature, objectives and hard limits have separate safety roles. EI reminder snoozing never changes these restrictions.")
-                        TextButton(onClick = monitor::snoozeRoutineUpdate) { Text("Snooze routine update reminder only (Elvin enabled)") }
+                        Text("Remote update-expiration enforcement is controlled locally below. When disabled, a remotely supplied version-expiration date cannot impose the version-checker's zero-maximum-IOB restriction, and remote expiration warnings are suppressed. Glucose-dependent AAPS constraints, signature checks, objectives and hard limits are unchanged.")
+                        val disableRemoteEnforcement by preferences.observe(ElvinBooleanKey.DisableRemoteUpdateEnforcement).collectAsState()
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(ElvinBooleanKey.DisableRemoteUpdateEnforcement.title.text, Modifier.weight(1f))
+                            Switch(checked = disableRemoteEnforcement, onCheckedChange = {
+                                preferences.put(ElvinBooleanKey.DisableRemoteUpdateEnforcement, it)
+                                settingsRevision++
+                            })
+                        }
+                        val muteUpdateNotices by preferences.observe(ElvinBooleanKey.MuteUpdateNotifications).collectAsState()
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(ElvinBooleanKey.MuteUpdateNotifications.title.text, Modifier.weight(1f))
+                            Switch(checked = muteUpdateNotices, onCheckedChange = {
+                                preferences.put(ElvinBooleanKey.MuteUpdateNotifications, it)
+                                settingsRevision++
+                            })
+                        }
+                        TextButton(enabled = !muteUpdateNotices && customEnabled, onClick = monitor::snoozeRoutineUpdate) { Text("Snooze routine update reminder only") }
                     }
                     item {
                         Text("Settings backup and import", style = MaterialTheme.typography.titleMedium)
@@ -119,6 +135,31 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                         Text(maintenanceText)
                         TextButton(enabled = customEnabled, onClick = monitor::backupNow) { Text("Encrypted backup now") }
                         TextButton(onClick = { confirmReset = true }) { Text("Reset only Elvin Settings") }
+                    }
+                    item {
+                        val virtualBufferEnabled by preferences.observe(ElvinBooleanKey.VirtualCorrectionBufferEnabled).collectAsState()
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(ElvinBooleanKey.VirtualCorrectionBufferEnabled.title.text, Modifier.weight(1f))
+                            Switch(checked = virtualBufferEnabled, onCheckedChange = {
+                                preferences.put(ElvinBooleanKey.VirtualCorrectionBufferEnabled, it)
+                                settingsRevision++
+                            })
+                        }
+                    }
+                    item {
+                        Text("Correction buffer (Virtual Pump testing)", style = MaterialTheme.typography.titleMedium)
+                        Text("This pump-independent policy is currently applied only inside Virtual Pump simulation. It attenuates SMB boluses and algorithm-requested basal increases inside the selected glucose range. Real pump drivers and the original AAPS algorithm are not modified.")
+                        ElvinIntKey.entries.filter { it in setOf(ElvinIntKey.ResearchCorrectionLower, ElvinIntKey.ResearchCorrectionUpper, ElvinIntKey.ResearchCorrectionPercent) }.forEach { setting ->
+                            var text by remember(setting, resetGeneration) { mutableStateOf(ElvinAudioSettings.integer(preferences, setting).toString()) }
+                            val valid = text.toIntOrNull()?.let { it in setting.min..setting.max } == true
+                            OutlinedTextField(value = text, onValueChange = { value ->
+                                text = value
+                                value.toIntOrNull()?.takeIf { it in setting.min..setting.max }?.let { preferences.put(setting, it); settingsRevision++ }
+                            }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                label = { Text(setting.title.text) },
+                                supportingText = { Text("${setting.min}–${setting.max}; applied only to Virtual Pump simulation; real pumps unchanged") },
+                                isError = !valid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        }
                     }
                     item {
                         Text("EI.2 changelog", style = MaterialTheme.typography.titleMedium)

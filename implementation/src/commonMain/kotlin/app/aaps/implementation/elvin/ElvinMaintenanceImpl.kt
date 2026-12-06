@@ -170,14 +170,35 @@ class ElvinMaintenanceImpl(
     override suspend fun profiles(): String = withContext(Dispatchers.Default) {
         val days = number(ElvinIntKey.ProfileHistoryDays)
         val start = date.now() - days * 86_400_000L
-        val requested = persistence.getProfileSwitchesIncludingInvalidFromTime(start, false).take(100).map {
-            it.timestamp to "${kotlin.time.Instant.fromEpochMilliseconds(it.timestamp)} REQUESTED ${it.profileName}; ${it.percentage}%; duration=${it.duration / 60_000} min; valid=${it.isValid}"
+        val requestedRecords = persistence.getProfileSwitchesIncludingInvalidFromTime(start, false).take(100)
+        val effectiveRecords = persistence.getEffectiveProfileSwitchesIncludingInvalidFromTime(start, false).take(100)
+        val effectiveByRequest = effectiveRecords.mapNotNull { record ->
+            record.originalPsId?.let { it to record }
+        }.toMap()
+        val matchedEffectiveIds = effectiveByRequest.values.map { it.id }.toSet()
+        val comparisons = requestedRecords.map { requested ->
+            val effective = effectiveByRequest[requested.id]
+            val time = kotlin.time.Instant.fromEpochMilliseconds(requested.timestamp)
+            if (effective == null) {
+                "$time REQUESTED ${requested.profileName}; ${requested.percentage}%; duration=${requested.duration / 60_000} min; valid=${requested.isValid}; EFFECTIVE record not linked"
+            } else {
+                val differences = buildList {
+                    if (requested.profileName != effective.originalProfileName) add("profile name differs")
+                    if (requested.percentage != effective.originalPercentage) add("percentage ${requested.percentage}% vs ${effective.originalPercentage}%")
+                    if (requested.isValid != effective.isValid) add("validity differs")
+                }
+                "$time REQUESTED ${requested.profileName} ${requested.percentage}% -> EFFECTIVE ${effective.originalProfileName} ${effective.originalPercentage}%; " +
+                    (if (differences.isEmpty()) "MATCH" else "DIFFERENCE: ${differences.joinToString()}") +
+                    "; requested-valid=${requested.isValid}; effective-valid=${effective.isValid}"
+            }
         }
-        val effective = persistence.getEffectiveProfileSwitchesIncludingInvalidFromTime(start, false).take(100).map {
-            it.timestamp to "${kotlin.time.Instant.fromEpochMilliseconds(it.timestamp)} EFFECTIVE ${it.originalProfileName}; ${it.originalPercentage}%; valid=${it.isValid}"
-        }
-        "Existing AAPS profile history — latest 100 requested/effective records over $days days. Read-only; no profile or dosing edits.\n" +
-            (requested + effective).sortedByDescending { it.first }.take(100).joinToString("\n") { it.second }.ifEmpty { "No records in this window" }
+        val unmatchedRequests = requestedRecords.count { it.id !in effectiveByRequest }
+        val unlinkedEffective = effectiveRecords.filter { it.id !in matchedEffectiveIds }
+        val matched = requestedRecords.size - unmatchedRequests
+        val header = "Existing AAPS profile history — $days days; requested=${requestedRecords.size}; effective=${effectiveRecords.size}; linked=$matched; unlinked requests=$unmatchedRequests; effective without a matching request=${unlinkedEffective.size}. Read-only; no profile or dosing edits."
+        (listOf(header) + comparisons.sortedByDescending { it.substringBefore(' ') } + unlinkedEffective.map {
+            "${kotlin.time.Instant.fromEpochMilliseconds(it.timestamp)} EFFECTIVE ${it.originalProfileName} ${it.originalPercentage}%; no linked request in selected window; valid=${it.isValid}"
+        }).joinToString("\\n").ifEmpty { "No records in this window" }
     }
     override fun reset() {
         work?.cancel()

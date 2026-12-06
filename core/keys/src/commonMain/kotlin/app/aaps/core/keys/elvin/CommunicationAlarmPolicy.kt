@@ -60,6 +60,21 @@ object CommunicationAlarmPolicy {
 
     fun snooze(state: State, now: Long, minutes: Int) = state.copy(snoozedUntil = now + minutes.coerceIn(1, 300) * 60_000L)
 
+    /**
+     * Explains when player gain cannot produce audible output because the selected Android
+     * stream itself is muted. This is diagnostic only; it never changes system volume.
+     */
+    fun streamVolumeWarning(alarmStreamVolume: Int, notificationStreamVolume: Int): String =
+        when {
+            alarmStreamVolume <= 0 && notificationStreamVolume <= 0 ->
+                "Both Android alarm and notification streams are muted; custom alarms may be inaudible"
+            alarmStreamVolume <= 0 ->
+                "Android alarm stream is muted; pump/CGM alarms routed to ALARM may be inaudible"
+            notificationStreamVolume <= 0 ->
+                "Android notification stream is muted; alarms routed to NOTIFICATION may be inaudible"
+            else -> "Android alarm and notification streams are above zero; actual audibility still depends on device and DND policy"
+        }
+
     /** A gain relative to the user's stream setting; never changes global Android stream volume. */
     fun volume(startPercent: Int, maximumPercent: Int, elapsedMillis: Long, durationMinutes: Int, escalate: Boolean): Float {
         val maximum = maximumPercent.coerceIn(0, 100)

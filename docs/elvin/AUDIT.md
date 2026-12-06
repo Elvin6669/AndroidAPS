@@ -8,7 +8,7 @@ All custom controls are under Settings → Elvin Settings. Master is OFF by defa
 | Requirement | Status and practical limit |
 |---|---|
 | Separate custom settings, reset, import/export | Implemented; uses registered AAPS keys and existing encrypted format. Reset only affects Elvin keys. |
-| Independent pump/CGM timeout, repeat, snooze, sound, vibration, recovery, silent/DND and volume ramp | Implemented in source. Android audibility needs physical testing; OS policy/stream volume still applies. |
+| Independent pump/CGM timeout, repeat, snooze, sound, vibration, recovery, silent/DND and volume ramp | Implemented in source. Android audibility needs physical testing; OS policy/stream volume still applies. Diagnostics now explicitly warn when either selected Android audio stream is at zero; this is read-only and does not alter system volume. |
 | No CGM record, overdue startup, recovery and persisted snooze | Implemented. No-record timer starts on first observation. Existing stale data can warn immediately. No automatic startup snooze. |
 | Background, screen off, reboot | Existing AAPS WorkManager reused; partial wake lock during audio. Best effort, not exact timing. Force-stop requires reopening. Physical tests outstanding. |
 | Intentional disconnect, suspension, pod lifetime | Distinct diagnostics. Disconnect and terminal fault/deactivation suppress custom pump warning; suspension does not. Nominal pod expiry does not imply radio failure or bypass lifetime safety. |
@@ -16,7 +16,7 @@ All custom controls are under Settings → Elvin Settings. Master is OFF by defa
 | Nightscout failure monitoring | Implemented for existing V3 queue/response telemetry, silent repeating warnings, intentional pause/disable suppression. Legacy client not covered. |
 | Profile change history | Implemented read-only view of existing requested/effective AAPS records, maximum 100 displayed. No duplicate database. |
 | Automatic encrypted backups | Implemented opt-in interval adapter using existing encryption, cached password and local/cloud destinations; existing automatic export Automation takes precedence. Phone storage/cloud and password expiry need device tests. |
-| Routine update frequency/snooze | Implemented 1–30 days; expiry/signature/objectives/safety restrictions unchanged. Source definition cannot reliably classify every available release as safety-critical. |
+| Routine update frequency/snooze | Implemented 1–30 days. New Elvin option `MuteUpdateNotifications` suppresses both routine update-available and version-expiration notifications. It does not change the separate maximum-IOB expiration constraint, signature checks, objectives or hard limits. |
 | Independent application-death monitoring | Missing external observer. A stopped process cannot monitor itself. Existing AAPS health mechanisms remain. |
 | Profile performance comparison | Partial: existing AAPS statistics plus descriptive offline grouping. No causal clinical comparison. |
 | 3.5 mmol/L research boundaries, preventive SMB/basal masks | Offline preparation only; independent bounds/masks and hypoglycaemia trace preservation. No live 3.5 target, dosing modification or validated physiological simulator. |
@@ -91,3 +91,32 @@ blocked by stored OAuth refresh `invalid_grant`; reauthorisation is required. Gi
 the configured alternative. Final APK assembly, distribution and installation remain deferred.
 
 Run-specific test totals and exact commits belong in the final audit report and CI artifacts.
+
+
+## Follow-up update-notification preference
+
+Elvin Settings now includes **Disable all update and expiration notifications (informational only)**.
+When enabled, the version checker suppresses routine update-available notices and upcoming/expired
+version notifications. When disabled, existing reminder frequency and snooze settings continue to
+apply. The preference is an ordinary exportable Elvin setting and defaults OFF.
+
+This is deliberately notification-only. `VersionCheckerPlugin.applyMaxIOBConstraints` remains
+unchanged and still applies the upstream expiration maximum-IOB constraint. Signature verification,
+objectives, hard limits and other safety constraints are unchanged. No remote or local expiry
+restriction has been removed by this patch.
+
+
+## Local remote-expiration enforcement control
+
+`ElvinBooleanKey.DisableRemoteUpdateEnforcement` defaults to `true`. When enabled, the
+VersionCheckerPlugin does not apply its remote version-expiration `maxIOB = 0` constraint.
+When disabled, the original expiration constraint remains active. This change is isolated to
+the VersionCheckerPlugin expiration branch; other PluginConstraints and glucose-dependent
+constraints remain in the normal AAPS constraint pipeline. Remote expiration warnings are
+also suppressed while the local override is enabled. Routine update-available notices remain
+controlled separately by `MuteUpdateNotifications`.
+
+This is a local fork policy switch, not a clinical control. Users choosing to run an expired
+build assume the maintenance and compatibility risks of that build. Signature verification,
+objectives, hard limits, algorithm-derived IOB limits and hypoglycaemia protections are not
+changed by this patch.

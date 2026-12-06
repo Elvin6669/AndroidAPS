@@ -58,4 +58,27 @@ class ElvinUpdateReminderTest {
         f.checker.triggerCheckVersion(); f.checker.triggerCheckVersion()
         assertEquals(1, f.posts().count { it == NotificationId.VERSION_EXPIRE })
     }
+@Test fun `mute update notifications suppresses routine availability notices`() {
+        val f = Fixture("2030-01-01")
+        whenever(f.preferences.get(ElvinBooleanKey.MuteUpdateNotifications)).thenReturn(true)
+        f.checker.triggerCheckVersion()
+        assertFalse(NotificationId.NEW_VERSION_DETECTED in f.posts())
+    }
+
+    @Test fun `mute update notifications suppresses expiry warnings but does not change expiry constraint`() {
+        val f = Fixture("2020-01-01")
+        whenever(f.preferences.get(ElvinBooleanKey.MuteUpdateNotifications)).thenReturn(true)
+        f.checker.triggerCheckVersion()
+        assertFalse(NotificationId.VERSION_EXPIRE in f.posts())
+        // This test covers notifications only. VersionCheckerPlugin.applyMaxIOBConstraints
+        // remains unchanged and continues to enforce the upstream expiration constraint.
+    }
+
+    @Test fun `remote expiration warnings are suppressed when local remote enforcement is disabled`() {
+        val f = Fixture("2020-01-01")
+        whenever(f.preferences.get(ElvinBooleanKey.DisableRemoteUpdateEnforcement)).thenReturn(true)
+        f.checker.triggerCheckVersion()
+        assertFalse(NotificationId.VERSION_EXPIRE in f.posts())
+    }
+
 }

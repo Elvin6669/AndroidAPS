@@ -99,3 +99,50 @@ The read-only Drive preflight failed at OAuth refresh: HTTP 400 `invalid_grant`.
 refresh credential needs reauthorisation before automatic Drive APK delivery can work. GitHub
 artifact delivery remains configured. In-app backup provider credentials are separate.
 No signing key or repository secret was regenerated or changed. No APK was assembled or installed.
+
+
+## EI.2 follow-up: percentage correction research scenario
+
+The offline research harness accepts `correctionPercent` from 0 to 100 and independent lower/upper
+research boundaries. For example, `--correction-percent=25` with boundaries `4.0 4.5` records a
+hypothetical scenario label for samples inside that band. This is metadata for scenario comparison
+only: it does not scale insulin units, produce a dose, replay an APS algorithm, or affect live AAPS
+settings or delivery. No claim is made that a percentage multiplier is clinically safe.
+
+Example:
+```
+node tools/elvin-research/analyse.mjs input.json output.json 4.0 4.5 --correction-percent=25
+```
+
+This remains strictly outside the Android/APS dependency graph. A live correction attenuation control
+has not been implemented. It would alter automated insulin delivery and requires a separately
+validated clinical protocol, full algorithm replay including IOB/COB, predictions, insulin kinetics,
+activity and every low-glucose safeguard, followed by independent review and supervised device tests.
+
+
+## Update-notification control
+
+Elvin Settings adds `MuteUpdateNotifications` (default OFF). When ON, it suppresses informational
+new-version and version-expiration notifications. When OFF, the existing routine interval/snooze
+behaviour remains. This is notification control only: the independent AAPS version-expiration
+maximum-IOB constraint, signature checks, objectives and hard limits remain unchanged.
+
+
+## Remote version-expiration enforcement override
+
+Elvin Settings includes `DisableRemoteUpdateEnforcement` (default ON). When ON, the
+remote version definition may still be read for version information, but the remote expiration
+date cannot cause `VersionCheckerPlugin.applyMaxIOBConstraints` to set maximum IOB to zero.
+When OFF, the original AAPS expiration restriction is retained. The setting does not alter
+the rest of the constraint pipeline, glucose-trend calculations, algorithm-derived IOB
+constraints, signature checks, objectives or hard limits. Remote expiration warnings are
+suppressed when this override is ON. Routine update-available notifications remain separately
+controllable with `MuteUpdateNotifications`.
+
+## Correction prevention research controls
+
+Elvin Settings exposes an offline-only lower/upper correction-prevention range (stored in
+0.1 mmol/L units) and a 0–100% research scenario parameter. These are not connected to
+live SMB or basal calculations. They must not be represented as a functioning live insulin
+attenuation feature until a complete algorithm replay, independent safety review and device
+validation have been completed.

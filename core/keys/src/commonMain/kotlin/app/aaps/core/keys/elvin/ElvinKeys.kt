@@ -26,7 +26,10 @@ enum class ElvinBooleanKey(
     PumpEscalate("elvin_pump_escalate", true, "Pump: gradual volume escalation"),
     CgmEscalate("elvin_cgm_escalate", true, "CGM: gradual volume escalation"),
     NightscoutMonitoring("elvin_ns_monitor", false, "Monitor Nightscout V3 upload failures"),
-    AutoBackup("elvin_auto_backup", false, "Automatic encrypted settings backups");
+    AutoBackup("elvin_auto_backup", false, "Automatic encrypted settings backups"),
+    MuteUpdateNotifications("elvin_mute_update_notifications", false, "Disable all update and expiration notifications"),
+    DisableRemoteUpdateEnforcement("elvin_disable_remote_update_enforcement", true, "Disable remote version-expiration enforcement and its warnings"),
+    VirtualCorrectionBufferEnabled("elvin_virtual_correction_buffer_enabled", false, "Enable correction buffer in Virtual Pump simulation only");
 
     override val title = TextRef.Literal(label)
     override val preferenceType = PreferenceType.SWITCH
@@ -59,6 +62,9 @@ enum class ElvinIntKey(
     NightscoutRepeat("elvin_ns_repeat", 30, 1, 300, "Nightscout: warning repeat interval (minutes)"),
     BackupHours("elvin_backup_hours", 24, 1, 168, "Encrypted backup interval (hours)"),
     ProfileHistoryDays("elvin_profile_history_days", 30, 1, 365, "Profile history window (days; latest 100 events)"),
+    ResearchCorrectionLower("elvin_research_correction_lower", 40, 35, 150, "Correction buffer lower boundary (0.1 mmol/L)"),
+    ResearchCorrectionUpper("elvin_research_correction_upper", 45, 35, 200, "Correction buffer upper boundary (0.1 mmol/L)"),
+    ResearchCorrectionPercent("elvin_research_correction_percent", 0, 0, 100, "Correction action percentage (0–100%)"),
     Schema("elvin_schema", 1, 1, 1, "Elvin settings schema");
 
     override val title = TextRef.Literal(label)

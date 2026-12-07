@@ -40,6 +40,25 @@ data class ElvinPumpContext(
     val capabilityReason: String = "Driver has not declared support; live correction remains unavailable"
 )
 
+
+/**
+ * Readiness classification for the reserved live-pump preference.
+ * Diagnostic metadata only: this never creates, modifies or queues pump commands.
+ */
+enum class ElvinLiveBufferReadiness {
+    NOT_REQUESTED,
+    WRONG_DRIVER,
+    DRIVER_UNSUPPORTED,
+    NOT_IMPLEMENTED
+}
+
+fun assessElvinLiveBufferReadiness(requested: Boolean, pump: ElvinPumpContext?): ElvinLiveBufferReadiness {
+    if (!requested) return ElvinLiveBufferReadiness.NOT_REQUESTED
+    if (pump?.driverId != "omnipod_dash") return ElvinLiveBufferReadiness.WRONG_DRIVER
+    if (!pump.liveCorrectionBufferSupported) return ElvinLiveBufferReadiness.DRIVER_UNSUPPORTED
+    // This build contains no physical delivery integration, even if a future driver reports capability.
+    return ElvinLiveBufferReadiness.NOT_IMPLEMENTED
+}
 /** Allowlisted observations only: never store reasons, URLs, glucose values or response bodies. */
 object ElvinTelemetry {
     data class Attempts(val lastAttempt: Long = 0, val lastSuccess: Long = 0, val consecutiveFailures: Int = 0)

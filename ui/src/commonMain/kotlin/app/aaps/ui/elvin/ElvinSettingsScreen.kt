@@ -159,7 +159,7 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                                 settingsRevision++
                             })
                         }
-                        Text("DASH capability: read-only diagnostics only; live correction is NOT IMPLEMENTED or validated. Refresh Connection diagnostics to see the selected driver report. Virtual Pump simulation remains independent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("DASH readiness: ${if (livePumpRequested) \"REQUESTED — BLOCKED (driver reports unsupported)\" else \"OFF — NOT REQUESTED\"}. This preference records intent only. There is no physical delivery integration, command interception or automatic activation in this build. Virtual Pump simulation remains independent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     item {
                         Text("Correction buffer (Virtual Pump testing)", style = MaterialTheme.typography.titleMedium)

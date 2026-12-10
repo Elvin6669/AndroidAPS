@@ -159,7 +159,7 @@ jobs:
           if [ "$HTTP_CODE" != "200" ] || [ -z "$ACCESS_TOKEN" ]; then
             OAUTH_ERROR=$(jq -r '.error // "unknown_error"' "$RESPONSE_FILE" 2>/dev/null || echo "unparseable_response")
             OAUTH_DESCRIPTION=$(jq -r '.error_description // "No error description returned"' "$RESPONSE_FILE" 2>/dev/null || echo "No error description returned")
-            echo "::error::Google OAuth token refresh failed (HTTP $HTTP_CODE): $OAUTH_ERROR — $OAUTH_DESCRIPTION"
+            echo "::error::Google OAuth token refresh failed (HTTP ${HTTP_CODE}): ${OAUTH_ERROR}; ${OAUTH_DESCRIPTION}"
             rm -f "$RESPONSE_FILE"
             exit 1
           fi

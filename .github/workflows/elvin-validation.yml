@@ -57,13 +57,13 @@ jobs:
       - name: Compile, test and assemble fullDebug APK
         run: |
           set -o pipefail
-          trap 'status=$?; if [ "$status" -ne 0 ]; then echo "=== Gradle failure diagnostics ==="; if [ -f android-validation.log ]; then tail -n 220 android-validation.log; grep -E "(^e: |What went wrong:|Execution failed|Could not resolve|Could not find|Compilation error|Unresolved reference|FAILURE:)" android-validation.log | tail -n 50 | while IFS= read -r line; do echo "::error::$line"; done; fi; fi' EXIT
+          trap 'status=$?; if [ "$status" -ne 0 ]; then echo "=== Gradle failure diagnostics ==="; if [ -f android-validation.log ]; then tail -n 220 android-validation.log; tail -n 35 android-validation.log | while IFS= read -r line; do echo "::error title=Gradle diagnostic::$line"; done; grep -E "(^e: |What went wrong:|Execution failed|Could not resolve|Could not find|Compilation error|Unresolved reference|FAILURE:)" android-validation.log | tail -n 50 | while IFS= read -r line; do echo "::error::$line"; done; fi; fi' EXIT
           for attempt in 1 2 3; do
             if ./gradlew :core:interfaces:testAndroidHostTest :implementation:testAndroidHostTest :core:keys:testAndroidHostTest \
               :plugins:constraints:testAndroidHostTest :plugins:automation:testAndroidHostTest \
               :plugins:sync:testAndroidHostTest :ui:compileAndroidMain \
               :pump:omnipod:dash:testDebugUnitTest :app:compileFullDebugKotlin :app:assembleFullDebug -PfirebaseDisable \
-              --no-daemon --continue --max-workers=3 \
+              --no-daemon --continue --stacktrace --max-workers=3 \
               -Dorg.gradle.jvmargs='-Xmx3g -Xss4m' -Pkotlin.daemon.jvmargs=-Xmx4g \
               2>&1 | tee android-validation.log; then
               exit 0

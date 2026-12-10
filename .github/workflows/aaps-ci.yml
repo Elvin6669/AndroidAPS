@@ -131,7 +131,6 @@ jobs:
 
       - name: Decode GDrive OAuth2 secrets
         if: env.GDRIVE_OAUTH2 != ''
-        continue-on-error: true
         run: |
           # GDRIVE_OAUTH2 is already in the environment from the decode step
           # above, so nothing has to be pasted into the script text here either.
@@ -151,23 +150,26 @@ jobs:
 
       - name: Retrieving Google Drive access token
         if: env.GDRIVE_CLIENT_ID != '' && env.GDRIVE_REFRESH_TOKEN != ''
-        continue-on-error: true
+        env:
+          OAUTH_CLIENT_ID: ${{ env.GDRIVE_CLIENT_ID }}
+          OAUTH_REFRESH_TOKEN: ${{ env.GDRIVE_REFRESH_TOKEN }}
         run: |
-          echo "🔐 Getting Google OAuth2 access token..."
-          TOKEN_RESPONSE=$(curl -s -X POST https://oauth2.googleapis.com/token \
-            -d client_id="$GDRIVE_CLIENT_ID" \
-            -d refresh_token="$GDRIVE_REFRESH_TOKEN" \
-            -d grant_type=refresh_token)
-          ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -r .access_token)
-          echo "::add-mask::$ACCESS_TOKEN"
-          if [ -z "$ACCESS_TOKEN" ] || [ "$ACCESS_TOKEN" = "null" ]; then
-            echo "❌ Failed to get access token."
-            echo "OAuth refresh failed; response withheld."
+          set +x
+          echo "Getting Google OAuth2 access token..."
+          RESPONSE_FILE=$(mktemp)
+          HTTP_CODE=$(curl --silent --show-error --output "$RESPONSE_FILE" --write-out "%{http_code}"             --request POST "https://oauth2.googleapis.com/token"             --data-urlencode "client_id=$OAUTH_CLIENT_ID"             --data-urlencode "refresh_token=$OAUTH_REFRESH_TOKEN"             --data-urlencode "grant_type=refresh_token")
+          ACCESS_TOKEN=$(jq -r '.access_token // empty' "$RESPONSE_FILE")
+          if [ "$HTTP_CODE" != "200" ] || [ -z "$ACCESS_TOKEN" ]; then
+            OAUTH_ERROR=$(jq -r '.error // "unknown_error"' "$RESPONSE_FILE" 2>/dev/null || echo "unparseable_response")
+            OAUTH_DESCRIPTION=$(jq -r '.error_description // "No error description returned"' "$RESPONSE_FILE" 2>/dev/null || echo "No error description returned")
+            echo "::error::Google OAuth token refresh failed (HTTP $HTTP_CODE): $OAUTH_ERROR — $OAUTH_DESCRIPTION"
+            rm -f "$RESPONSE_FILE"
             exit 1
           fi
-          echo "ACCESS_TOKEN=$ACCESS_TOKEN" >> $GITHUB_ENV
-          echo "✅ Access token obtained."
-
+          echo "::add-mask::$ACCESS_TOKEN"
+          echo "ACCESS_TOKEN=$ACCESS_TOKEN" >> "$GITHUB_ENV"
+          rm -f "$RESPONSE_FILE"
+          echo "Google OAuth access token obtained successfully."
       - name: Checkout source code at tag
         uses: actions/checkout@v5
         with:

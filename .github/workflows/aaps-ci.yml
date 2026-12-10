@@ -150,14 +150,11 @@ jobs:
 
       - name: Retrieving Google Drive access token
         if: env.GDRIVE_CLIENT_ID != '' && env.GDRIVE_REFRESH_TOKEN != ''
-        env:
-          OAUTH_CLIENT_ID: ${{ env.GDRIVE_CLIENT_ID }}
-          OAUTH_REFRESH_TOKEN: ${{ env.GDRIVE_REFRESH_TOKEN }}
         run: |
           set +x
           echo "Getting Google OAuth2 access token..."
           RESPONSE_FILE=$(mktemp)
-          HTTP_CODE=$(curl --silent --show-error --output "$RESPONSE_FILE" --write-out "%{http_code}"             --request POST "https://oauth2.googleapis.com/token"             --data-urlencode "client_id=$OAUTH_CLIENT_ID"             --data-urlencode "refresh_token=$OAUTH_REFRESH_TOKEN"             --data-urlencode "grant_type=refresh_token")
+          HTTP_CODE=$(curl --silent --show-error --output "$RESPONSE_FILE" --write-out "%{http_code}" --request POST "https://oauth2.googleapis.com/token" --data-urlencode "client_id=$GDRIVE_CLIENT_ID" --data-urlencode "refresh_token=$GDRIVE_REFRESH_TOKEN" --data-urlencode "grant_type=refresh_token")
           ACCESS_TOKEN=$(jq -r '.access_token // empty' "$RESPONSE_FILE")
           if [ "$HTTP_CODE" != "200" ] || [ -z "$ACCESS_TOKEN" ]; then
             OAUTH_ERROR=$(jq -r '.error // "unknown_error"' "$RESPONSE_FILE" 2>/dev/null || echo "unparseable_response")
@@ -246,7 +243,6 @@ jobs:
 
       - name: Upload APKs to Google Drive
         if: env.ACCESS_TOKEN != ''
-        continue-on-error: true
         run: |
           set -e
           echo "🔐 Start uploading APKs to Google Drive..."

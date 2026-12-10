@@ -150,6 +150,7 @@ jobs:
 
       - name: Retrieving Google Drive access token
         if: env.GDRIVE_CLIENT_ID != '' && env.GDRIVE_REFRESH_TOKEN != ''
+        continue-on-error: true
         run: |
           set +x
           echo "Getting Google OAuth2 access token..."
@@ -242,9 +243,13 @@ jobs:
           retention-days: 30
 
       - name: Upload APKs to Google Drive
-        if: env.ACCESS_TOKEN != ''
+        if: env.GDRIVE_CLIENT_ID != '' && env.GDRIVE_REFRESH_TOKEN != ''
         run: |
           set -e
+          if [ -z "$ACCESS_TOKEN" ]; then
+            echo "::error::Google Drive delivery cannot proceed: OAuth refresh failed. Re-authorize the Google account and update the GDRIVE_OAUTH2 repository secret."
+            exit 1
+          fi
           echo "🔐 Start uploading APKs to Google Drive..."
 
           echo "📁 Checking or creating AAPS folder"

@@ -91,7 +91,7 @@ open class VirtualPumpPlugin(
     aapsLogger: AAPSLogger,
     private val rxBus: RxBus,
     override val rh: TextResolver,
-    override val preferences: Preferences,
+    preferences: Preferences,
     commandQueue: CommandQueue,
     private val pumpSync: PumpSync,
     private val config: Config,

@@ -149,6 +149,7 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                     item {
                         Text("Live pump correction buffer", style = MaterialTheme.typography.titleMedium)
                         val livePumpRequested by preferences.observe(ElvinBooleanKey.LivePumpCorrectionBufferRequested).collectAsState()
+                        val livePumpReadinessText = if (livePumpRequested) "REQUESTED - BLOCKED (driver reports unsupported)" else "OFF - NOT REQUESTED"
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text("Prepare live-pump correction buffer")
@@ -159,7 +160,7 @@ class ElvinSettingsScreen(private val monitor: ElvinMonitor) : ComposeScreenCont
                                 settingsRevision++
                             })
                         }
-                        Text("DASH readiness: ${if (livePumpRequested) \"REQUESTED — BLOCKED (driver reports unsupported)\" else \"OFF — NOT REQUESTED\"}. This preference records intent only. There is no physical delivery integration, command interception or automatic activation in this build. Virtual Pump simulation remains independent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("DASH readiness: $livePumpReadinessText. This preference records intent only. There is no physical delivery integration, command interception or automatic activation in this build. Virtual Pump simulation remains independent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     item {
                         Text("Correction buffer (Virtual Pump testing)", style = MaterialTheme.typography.titleMedium)

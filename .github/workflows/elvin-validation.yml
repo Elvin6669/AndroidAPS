@@ -54,14 +54,15 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: elvin-robolectric-${{ runner.os }}-15-i7
 
-      - name: Compile and test changed Android modules without assembling APKs
+      - name: Compile, test and assemble fullDebug APK
         run: |
           set -o pipefail
+          trap 'status=$?; if [ "$status" -ne 0 ]; then echo "=== Gradle failure diagnostics ==="; if [ -f android-validation.log ]; then tail -n 220 android-validation.log; grep -E "(^e: |What went wrong:|Execution failed|Could not resolve|Could not find|Compilation error|Unresolved reference|FAILURE:)" android-validation.log | tail -n 50 | while IFS= read -r line; do echo "::error::$line"; done; fi; fi' EXIT
           for attempt in 1 2 3; do
-            if ./gradlew :implementation:testAndroidHostTest :core:keys:testAndroidHostTest \
+            if ./gradlew :core:interfaces:testAndroidHostTest :implementation:testAndroidHostTest :core:keys:testAndroidHostTest \
               :plugins:constraints:testAndroidHostTest :plugins:automation:testAndroidHostTest \
               :plugins:sync:testAndroidHostTest :ui:compileAndroidMain \
-              :pump:omnipod:dash:testDebugUnitTest :app:compileFullDebugKotlin -PfirebaseDisable \
+              :pump:omnipod:dash:testDebugUnitTest :app:compileFullDebugKotlin :app:assembleFullDebug -PfirebaseDisable \
               --no-daemon --continue --max-workers=3 \
               -Dorg.gradle.jvmargs='-Xmx3g -Xss4m' -Pkotlin.daemon.jvmargs=-Xmx4g \
               2>&1 | tee android-validation.log; then
@@ -84,4 +85,7 @@ jobs:
             plugins/constraints/build/test-results
             plugins/automation/build/test-results
             plugins/sync/build/test-results
+            core/interfaces/build/test-results
             pump/omnipod/dash/build/test-results
+            android-validation.log
+            app/build/outputs/apk/full/debug/*.apk
